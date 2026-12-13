@@ -1,0 +1,1304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Dashboards</title>
+  <script src="https://live.zwidgets.com/js-sdk/1.5/ZohoEmbededAppSDK.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+
+    /* Tokens (same design system as the Follow-up widget) */
+    :root {
+      --ease-out: cubic-bezier(.22, .61, .36, 1);
+      --bg: #f3f5f8;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --ink-2: #475569;
+      --ink-3: #94a3b8;
+      --line: #e2e8f0;
+      --line-2: #f1f5f9;
+      --head-blue: #016db7;
+      --accent: #4460E5;
+      --accent-2: #6b82ee;
+      --accent-soft: #eef1fd;
+      --accent-line: #c9d2f8;
+      --grid-head: #ecf1ff;
+      --grid-line: #d9e2ff;
+      --grid-col: #e6ebfa;
+      --grid-hover: #f6f8ff;
+      --err: #dc2626;
+      --wknd: #ef4444;
+      --zb-border: #D5D8E9; --zb-text: #313949;
+      --zb-s-top: #FEFEFE; --zb-s-bot: #F1F0F7;
+      --zb-s-top-h: #F9F9FC; --zb-s-bot-h: #EBECF5;
+      --zb-p-top: #5767F6; --zb-p-bot: #134DC4;
+      --zb-p-top-h: #3E4DEC; --zb-p-bot-h: #113C9E;
+      --zf-lkbtn: #F0F4FF;
+      --side-w: 300px;
+      --side-w-collapsed: 56px;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+    *::-webkit-scrollbar { width: 8px; height: 8px; }
+    *::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+    *::-webkit-scrollbar-track { background: transparent; }
+
+    html, body { height: 100%; }
+    body {
+      margin: 0; display: flex; overflow: hidden;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-size: 13px; color: var(--ink); background: var(--bg);
+    }
+
+    /* ── Left panel (expand / collapse) ── */
+    .side {
+      width: var(--side-w); min-width: var(--side-w);
+      background: var(--surface); border-right: 1px solid var(--line);
+      display: flex; flex-direction: column; overflow: hidden;
+      transition: width .3s var(--ease-out), min-width .3s var(--ease-out);
+    }
+    body.side-collapsed .side { width: var(--side-w-collapsed); min-width: var(--side-w-collapsed); }
+    .side-head { display: flex; align-items: center; gap: 10px; padding: 13px 14px; border-bottom: 1px solid var(--line); min-height: 58px; }
+    .side-head h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--head-blue); white-space: nowrap; }
+    .side-toggle {
+      margin-left: auto; width: 30px; height: 30px; flex-shrink: 0;
+      border-radius: 8px; border: 1px solid var(--zb-border); cursor: pointer;
+      background-image: linear-gradient(180deg, var(--zb-s-top) 0%, var(--zb-s-bot) 100%);
+      color: var(--ink-2); display: grid; place-items: center;
+    }
+    .side-toggle:hover { background-image: linear-gradient(180deg, var(--zb-s-top-h) 0%, var(--zb-s-bot-h) 100%); }
+    .side-toggle svg { transition: transform .3s var(--ease-out); }
+    body.side-collapsed .side-toggle { margin: 0 auto; }
+    body.side-collapsed .side-toggle svg { transform: rotate(180deg); }
+    body.side-collapsed .side-head h2,
+    body.side-collapsed .side-head .badge,
+    body.side-collapsed .side-search,
+    body.side-collapsed #list { display: none; }
+    .side-search { padding: 12px 14px; border-bottom: 1px solid var(--line-2); }
+    #list { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .side-msg { padding: 24px 10px; text-align: center; color: var(--ink-3); line-height: 1.5; }
+
+    /* Report / dashboard cards in the left panel (accordion, one open at a time) */
+    .r-card { background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; flex-shrink: 0; transition: border-color .28s ease, box-shadow .28s ease; }
+    .r-card.current { border-left: 3px solid var(--accent); }
+    .r-card.open { border-color: var(--accent-2); box-shadow: 0 6px 18px rgba(68, 96, 229, .12); }
+    .r-card.open.current { border-left: 3px solid var(--accent); }
+    .r-head { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; background: #fff; transition: background .28s ease; }
+    .r-head:hover { background: var(--grid-hover); }
+    .r-card.open .r-head { background: var(--grid-head); }
+    .m-idx { min-width: 26px; height: 26px; padding: 0 6px; border-radius: 8px; background: var(--line-2); display: grid; place-items: center; font-weight: 700; font-size: 12px; color: var(--ink-2); flex-shrink: 0; transition: background .28s ease, color .28s ease; }
+    .r-card.open .m-idx, .r-card.current .m-idx { background: var(--accent); color: #fff; }
+    .m-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .m-title .pn { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .m-title .ds { font-size: 11px; color: var(--ink-3); margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+    .dash-tag { display: inline-flex; align-items: center; height: 17px; padding: 0 7px; border-radius: 999px; background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-size: 10px; font-weight: 700; }
+    .chev { color: var(--ink-2); flex-shrink: 0; display: flex; transition: transform .34s var(--ease-out); }
+    .r-card.open .chev { transform: rotate(180deg); }
+    .m-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .36s var(--ease-out); }
+    .r-card.open .m-body { grid-template-rows: 1fr; }
+    .m-clip { overflow: hidden; min-height: 0; }
+    .m-content { padding: 10px 12px 12px; border-top: 1px solid var(--line-2); opacity: 0; transform: translateY(-8px); transition: opacity .22s ease, transform .3s var(--ease-out); }
+    .r-card.open .m-content { opacity: 1; transform: none; transition-delay: .06s; }
+    .r-kv { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; padding: 4px 0; font-size: 12px; }
+    .r-kv .k { color: var(--ink-3); font-weight: 600; }
+    .r-kv .v { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .r-sub { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin: 4px 0; border-radius: 8px; background: #fafbff; border: 1px solid var(--line-2); font-size: 12px; }
+    .r-sub .n { min-width: 20px; height: 20px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 700; font-size: 11px; }
+    .r-sub .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .badge { min-width: 26px; padding: 2px 9px; border-radius: 999px; background: #E6F0F8; color: var(--head-blue); font-size: 12px; font-weight: 700; text-align: center; }
+
+    /* ── Main area ── */
+    main { flex: 1; min-width: 0; overflow-y: auto; }
+    .app { display: flex; flex-direction: column; gap: 14px; padding: 14px; }
+    #content { display: flex; flex-direction: column; gap: 14px; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; min-width: 0; position: relative; }
+    .card-head { display: flex; align-items: center; gap: 10px; padding: 13px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; transition: border-color .28s ease; }
+    .card-head h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--head-blue); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .card-head .actions { margin-left: auto; display: flex; gap: 8px; }
+    .card-body { padding: 16px 18px; }
+    .report-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 18px; font-size: 12px; color: var(--ink-2); border-bottom: 1px solid var(--line-2); }
+    .report-meta .sep { color: #cbd5e1; }
+    .live-note { padding: 8px 18px 12px; font-size: 12px; color: var(--ink-3); }
+    .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; margin-right: 6px; box-shadow: 0 0 0 3px #dcfce7; }
+
+    /* Collapsible cards */
+    .card.collapsible > .card-head { cursor: pointer; user-select: none; flex-wrap: nowrap; }
+    .card.collapsible > .card-head:hover h2 { color: var(--accent); }
+    .card.collapsed > .card-head { border-bottom-color: transparent; }
+    .cl-chev { margin-left: auto; color: var(--ink-2); display: flex; flex-shrink: 0; transform: rotate(180deg); transition: transform .34s var(--ease-out); }
+    .card.collapsed .cl-chev { transform: rotate(0deg); }
+    .head-note { margin-left: auto; font-size: 12px; color: var(--ink-3); font-weight: 500; white-space: nowrap; }
+    .head-note + .cl-chev { margin-left: 8px; }
+    .cl-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .36s var(--ease-out); }
+    .card.collapsed .cl-body { grid-template-rows: 0fr; }
+    .cl-clip { min-height: 0; overflow: visible; }
+    .card.collapsed .cl-clip, .card.animating .cl-clip { overflow: hidden; }
+    .cl-inner { transition: opacity .22s ease; }
+    .card.collapsed .cl-inner { opacity: 0; }
+
+    /* Report panels : side by side (flex grid), stack on small screens */
+    .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 14px; align-items: start; }
+    .p-idx { min-width: 24px; height: 24px; padding: 0 6px; border-radius: 7px; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 12px; flex-shrink: 0; }
+    .p-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 18px; font-size: 12px; color: var(--ink-2); border-bottom: 1px solid var(--line-2); }
+    .p-meta .sep { color: #cbd5e1; }
+    .p-err { margin: 0 0 12px; padding: 8px 10px; border-radius: 8px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; font-size: 12px; }
+    .p-section { margin-top: 16px; }
+    .p-section-h { font-size: 11px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px; }
+
+    /* Fields */
+    .field-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 20px; }
+    .field { min-width: 0; }
+    .field label { display: block; font-weight: 600; margin-bottom: 6px; color: var(--ink-2); }
+    .error-msg { min-height: 16px; margin: 3px 0 0; font-size: 11px; color: var(--err); }
+    .card-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+    .filter-hint { font-size: 12px; color: var(--ink-3); margin-right: auto; align-self: center; }
+
+    .zinput { height: 36px; width: 100%; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-size: 13px; font-family: inherit; font-weight: 400; text-align: left; transition: border-color .12s ease, box-shadow .12s ease; }
+    .zinput::placeholder { color: var(--ink-3); }
+    .zinput:hover { border-color: var(--accent-line); }
+    .zinput:focus { outline: none; border-color: var(--accent-2); box-shadow: 0 0 0 3px rgba(68, 96, 229, .15); }
+    .field.invalid .zinput { border-color: var(--err); }
+
+    .field-actions { position: absolute; top: 1px; right: 1px; height: 34px; width: 36px; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 2; }
+    .x-clear { display: none; border: none; background: none; padding: 4px; line-height: 1; color: var(--err); cursor: pointer; font-size: 13px; pointer-events: auto; }
+    .x-clear:hover { color: #b91c1c; }
+    .has-value:hover .x-clear { display: block; }
+    .has-value:hover .lk-cv { display: none; }
+    @media (hover: none) { .has-value .x-clear { display: block; } .has-value .lk-cv { display: none; } }
+
+    .lk-cv { position: absolute; right: 1px; top: 1px; height: 34px; width: 36px; display: flex; align-items: center; justify-content: center; pointer-events: none; background: var(--zf-lkbtn); color: #646464; border-radius: 0 7px 7px 0; }
+    .zcicn_embedSvg { width: 20px; height: 20px; display: block; }
+    .zcicn-iconStroke-black { stroke: currentColor; fill: none; }
+
+    /* Lookup (searchable dropdown) */
+    .zlookup { position: relative; }
+    .zlookup .lk-input { padding-right: 46px; text-overflow: ellipsis; }
+    .zlookup.open .lk-input { border-color: var(--accent-2); box-shadow: 0 0 0 3px rgba(68, 96, 229, .15); }
+    .mdd { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 70; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 14px 30px rgba(15, 23, 42, .14); overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-6px) scale(.98); transform-origin: top center; transition: opacity .18s ease, transform .22s var(--ease-out), visibility 0s linear .22s; }
+    .zlookup.open .mdd { opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition: opacity .2s ease, transform .26s var(--ease-out), visibility 0s; }
+    .mdd-list { max-height: 280px; overflow-y: auto; }
+    .mdd-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--line-2); cursor: pointer; }
+    .mdd-item .lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mdd-item .sub { flex-shrink: 0; font-size: 11px; color: var(--ink-3); white-space: nowrap; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+    .mdd-item:last-child { border-bottom: none; }
+    .mdd-item:hover, .mdd-item.active { background: var(--grid-hover); }
+    .mdd-item.sel { background: var(--accent-soft); color: var(--accent); }
+    .mdd-msg { padding: 12px; color: var(--ink-3); text-align: center; }
+    .mdd-note { padding: 8px 12px; font-size: 11px; color: var(--ink-3); border-top: 1px solid var(--line-2); background: #fafbff; text-align: center; }
+    .mini-spin { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border-radius: 50%; border: 2px solid var(--accent-soft); border-top-color: var(--accent); animation: rot .8s linear infinite; }
+
+    /* Date-time field + calendar */
+    .zdate { position: relative; }
+    .zdate-input { padding-right: 46px; cursor: pointer; }
+    .zdate.open .zdate-input { border-color: var(--accent-2); box-shadow: 0 0 0 3px rgba(68, 96, 229, .15); }
+    .cal { position: absolute; top: calc(100% + 6px); left: 0; z-index: 90; width: 316px; padding: 14px 14px 12px; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 16px 36px rgba(15, 23, 42, .16); opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-6px) scale(.98); transform-origin: top left; transition: opacity .18s ease, transform .22s var(--ease-out), visibility 0s linear .22s; }
+    .zdate.open .cal { opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition: opacity .2s ease, transform .26s var(--ease-out), visibility 0s; }
+    .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .cal-nav { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--ink-2); display: grid; place-items: center; cursor: pointer; }
+    .cal-nav:hover { background: var(--accent-soft); color: var(--accent); }
+    .cal-title { display: flex; align-items: center; gap: 10px; }
+    .cal-pick { display: inline-flex; align-items: center; gap: 6px; border: none; background: none; padding: 4px; font-family: inherit; font-size: 15px; font-weight: 700; color: var(--ink); cursor: pointer; border-radius: 6px; }
+    .cal-pick:hover { background: var(--line-2); }
+    .cal-pick::after { content: ""; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid var(--ink); }
+    .cal-week, .cal-days { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
+    .cal-week span { padding: 6px 0; font-size: 12px; font-weight: 600; color: var(--ink-3); }
+    .cal-week span.wk { color: var(--wknd); }
+    .cal-day { width: 36px; height: 36px; margin: 2px auto; border-radius: 50%; border: none; background: none; display: grid; place-items: center; font-family: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
+    .cal-day:hover { background: var(--grid-hover); }
+    .cal-day.wknd { color: var(--wknd); }
+    .cal-day.other { color: var(--ink-2); }
+    .cal-day.today { box-shadow: inset 0 0 0 1px var(--accent-line); }
+    .cal-day.sel { background: #dbe7ff; color: #1d4ed8; font-weight: 700; }
+    .cal-day.dis, .cal-day.dis:hover { color: #e2e8f0; background: none; cursor: not-allowed; box-shadow: none; }
+    .cal-body { position: relative; }
+    .cal-menu { position: absolute; inset: 0; z-index: 2; background: #fff; overflow-y: auto; display: grid; gap: 6px; align-content: start; padding: 4px 2px; }
+    .cal-menu.months { grid-template-columns: repeat(3, 1fr); }
+    .cal-menu.years { grid-template-columns: repeat(4, 1fr); }
+    .cal-menu button { height: 36px; border: 1px solid var(--line-2); border-radius: 8px; background: #fff; font-family: inherit; font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer; }
+    .cal-menu button:hover { background: var(--grid-hover); }
+    .cal-menu button.sel { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line); }
+    .cal-time { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line-2); }
+    .cal-time .ct-l { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ink-2); margin-right: auto; }
+    .cal-time .ct-l svg { width: 18px; height: 18px; color: #646464; }
+    .ct-sel { height: 32px; padding: 0 6px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-family: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
+    .ct-sel:focus { outline: none; border-color: var(--accent-2); box-shadow: 0 0 0 3px rgba(68, 96, 229, .15); }
+    .ct-colon { font-weight: 700; color: var(--ink-2); }
+    .ampm { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+    .ampm button { height: 30px; padding: 0 10px; border: none; background: #fff; font-family: inherit; font-size: 12px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
+    .ampm button.on { background: var(--accent-soft); color: var(--accent); }
+    .cal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+
+    /* Buttons */
+    .btn { height: 32px; padding: 0 15px; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; font-family: inherit; border: 1px solid transparent; line-height: 1; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn:disabled { opacity: .52; cursor: not-allowed; }
+    .btn-sm { height: 28px; padding: 0 12px; font-size: 12px; }
+    .btn-cancel { background-image: linear-gradient(180deg, var(--zb-s-top) 0%, var(--zb-s-bot) 100%); color: var(--zb-text); border-color: var(--zb-border); }
+    .btn-cancel:hover:not(:disabled) { background-image: linear-gradient(180deg, var(--zb-s-top-h) 0%, var(--zb-s-bot-h) 100%); border-color: #C7CBE0; }
+    .btn-submit { background-image: linear-gradient(180deg, var(--zb-p-top) 0%, var(--zb-p-bot) 100%); color: #fff; }
+    .btn-submit:hover:not(:disabled) { background-image: linear-gradient(180deg, var(--zb-p-top-h) 0%, var(--zb-p-bot-h) 100%); }
+    .btn-danger { background-image: linear-gradient(180deg, #D33A3A 0%, #A11818 100%); color: #fff; }
+    .btn-danger:hover:not(:disabled) { background-image: linear-gradient(180deg, #BC2C2C 0%, #8A1212 100%); }
+    .spin { animation: rot .9s linear infinite; }
+    @keyframes rot { to { transform: rotate(360deg); } }
+
+    /* KPI tiles (inside each report panel) */
+    .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .kpi { background: #fafbff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+    .kpi-l { font-size: 10px; font-weight: 700; color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kpi-v { margin-top: 4px; font-size: 18px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Chart */
+    .chart-box { position: relative; height: 320px; }
+    .funnel { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 0; }
+    .stage { height: 40px; min-width: 150px; border-radius: 6px; color: #fff; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; font-weight: 600; font-size: 12px; white-space: nowrap; overflow: hidden; transition: width .45s var(--ease-out); }
+    .stage small { font-weight: 500; opacity: .92; }
+
+    /* Data table */
+    .grid-wrap { border: 1px solid var(--grid-line); border-radius: 10px; overflow: auto; max-height: 320px; }
+    table.grid { width: 100%; border-collapse: separate; border-spacing: 0; }
+    .grid th { position: sticky; top: 0; z-index: 1; background: var(--grid-head); color: #1e293b; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 9px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--grid-line); border-right: 1px solid var(--grid-col); }
+    .grid td { padding: 8px 10px; border-bottom: 1px solid var(--line-2); border-right: 1px solid var(--grid-col); background: #fff; white-space: nowrap; }
+    .grid th:last-child, .grid td:last-child { border-right: none; }
+    .grid tr:last-child td { border-bottom: none; }
+    .grid tbody tr:hover td { background: var(--grid-hover); }
+    .grid .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .grid td.c-sr { width: 56px; text-align: center; color: var(--ink-3); font-weight: 600; }
+    .share { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+    .share-bar { width: 70px; height: 6px; border-radius: 999px; background: var(--accent-soft); overflow: hidden; }
+    .share-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--zb-p-top), var(--zb-p-bot)); }
+
+    /* States */
+    .state-box { min-height: 200px; display: flex; align-items: center; justify-content: center; border: 1.5px dashed #cfd6de; border-radius: 10px; background: #f8fafc; animation: stateIn .28s var(--ease-out); }
+    @keyframes stateIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    .empty { text-align: center; padding: 34px 18px; color: var(--ink-3); max-width: 560px; }
+    .empty svg { margin-bottom: 12px; }
+    .empty .t { font-weight: 700; color: #334155; font-size: 15px; margin-bottom: 6px; }
+    .empty .d { font-size: 13px; line-height: 1.55; }
+    .empty .hl { color: #1d4ed8; font-weight: 700; }
+    .busy { position: absolute; inset: 0; z-index: 5; border-radius: 12px; background: rgba(255, 255, 255, .72); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+    .busy.show { display: flex; }
+    .loader-bar { position: relative; overflow: hidden; width: 200px; height: 6px; border-radius: 999px; background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
+    .loader-bar span { position: absolute; top: 0; bottom: 0; left: -40%; width: 40%; border-radius: 999px; background: linear-gradient(90deg, var(--zb-p-top), var(--zb-p-bot)); animation: barSlide 1.2s ease-in-out infinite; }
+    @keyframes barSlide { 0% { left: -40%; } 100% { left: 100%; } }
+    .loader-text { font-weight: 600; color: var(--ink-2); }
+
+    /* Page loader */
+    .loader { position: fixed; inset: 0; background: rgba(255, 255, 255, .78); display: none; align-items: center; justify-content: center; z-index: 250; }
+    .loader.show { display: flex; }
+    .loader-card { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .loader-logo { width: 64px; height: 64px; border-radius: 50%; object-fit: contain; background: #fff; padding: 6px; box-shadow: 0 4px 16px rgba(15, 23, 42, .15), 0 0 0 3px var(--accent-soft); animation: flipY 1.4s linear infinite; }
+    @keyframes flipY { from { transform: perspective(400px) rotateY(0deg); } to { transform: perspective(400px) rotateY(360deg); } }
+
+    /* Modal */
+    .overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); display: none; align-items: center; justify-content: center; z-index: 200; padding: 16px; }
+    .overlay.show { display: flex; }
+    .modal { background: #fff; width: 420px; max-width: 100%; border-radius: 14px; overflow: hidden; box-shadow: 0 20px 50px rgba(15, 23, 42, .25); animation: pop .18s ease-out; }
+    .modal-head { padding: 16px 20px; color: #fff; font-weight: 700; font-size: 15px; }
+    .modal-head.t-accent { background: rgb(7, 0, 198); }
+    .modal-head.t-danger { background: #b91c1c; }
+    .modal-body { padding: 20px; color: var(--ink-2); font-size: 14px; line-height: 1.5; white-space: pre-line; }
+    .modal-foot { display: flex; justify-content: flex-end; gap: 7px; padding: 0 20px 20px; }
+    @keyframes pop { from { transform: scale(.94); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    /* Toast */
+    .toast { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px); padding: 10px 18px; border-radius: 8px; border: 1px solid transparent; font-weight: 600; white-space: nowrap; background: var(--accent); color: #fff; box-shadow: 0 8px 20px rgba(0, 0, 0, .18); clip-path: inset(0 100% 0 0 round 8px); opacity: 0; pointer-events: none; z-index: 300; transition: clip-path .45s var(--ease-out), opacity .2s ease; }
+    .toast.show { clip-path: inset(0 0 0 0 round 8px); opacity: 1; }
+    .toast.t-error { background: #fee2e2; color: #b91c1c; border-color: #fca5a5; }
+    .toast .t-ic { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: rgba(255, 255, 255, .22); }
+    .toast.t-error .t-ic { background: #dc2626; color: #fff; }
+
+    /* Responsive */
+    @media (max-width: 900px) { .field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } :root { --side-w: 250px; } .panels { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) {
+      .field-grid { grid-template-columns: 1fr; }
+      .kpis { grid-template-columns: 1fr; }
+      .app { padding: 8px; gap: 10px; }
+      .card-head .actions { margin-left: 0; width: 100%; }
+      .card-head .actions .btn { flex: 1; }
+      .cal { width: min(316px, calc(100vw - 40px)); }
+    }
+  
+    /* Extras for the dynamic dashboards */
+    .mod-tag { display: inline-flex; align-items: center; height: 17px; padding: 0 7px; border-radius: 999px; background: #ede9fe; color: #5b21b6; border: 1px solid #ddd6fe; font-size: 10px; font-weight: 700; }
+    .field-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+    .num-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .cal.date-only .cal-time { display: none; }
+    .warn-note { margin: 0 18px 12px; padding: 8px 10px; border-radius: 8px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 12px; }
+  </style>
+</head>
+<body>
+
+  <!-- Icon sprite (same icons as the Follow-up widget) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="zcicn-newcustommodule" viewBox="2 2 20.5 20.5">
+      <path d="M18 11V6a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+      <rect x="7" y="7" width="6" height="6" rx="1.2" stroke-width="1.6" />
+      <circle cx="17.5" cy="17.5" r="1.9" stroke-width="1.5" />
+      <path d="M17.5 13.6v1.2M17.5 20.2v1.2M13.6 17.5h1.2M20.2 17.5h1.2M14.75 14.75l.85.85M19.4 19.4l.85.85M14.75 20.25l.85-.85M19.4 15.6l.85-.85" stroke-width="1.5" stroke-linecap="round" />
+    </symbol>
+    <symbol id="zcicn-calendar" viewBox="0 0 24 24">
+      <rect x="3.5" y="5" width="17" height="15" rx="2" stroke-width="1.6" />
+      <path d="M3.5 9.5h17M8 3v4M16 3v4" stroke-width="1.6" stroke-linecap="round" />
+      <rect x="7" y="12.5" width="2.6" height="2.6" rx=".5" stroke-width="1.3" />
+    </symbol>
+    <symbol id="zcicn-clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.5" stroke-width="1.6" />
+      <path d="M12 7.5V12l3 2" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+    <symbol id="zcicn-refresh" viewBox="0 0 24 24">
+      <path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v3.5h3.5M4 13a8 8 0 0 0 14.6 4.5M20 20v-3.5h-3.5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+    <symbol id="zcicn-chevron" viewBox="0 0 24 24">
+      <polyline points="6 9 12 15 18 9" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+  </svg>
+
+  <!-- Left panel -->
+  <aside class="side">
+    <div class="side-head">
+      <h2>AI Dashboards</h2>
+      <span class="badge" id="dashCount">0</span>
+      <button type="button" class="side-toggle" id="sideToggle" title="Collapse / expand panel">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+    </div>
+    <div class="side-search">
+      <input type="text" class="zinput" id="searchBox" placeholder="Search dashboards..." autocomplete="off" />
+    </div>
+    <div id="list"><div class="side-msg">Loading dashboards...</div></div>
+  </aside>
+
+  <!-- Main -->
+  <main id="mainArea">
+    <div class="app">
+
+      <div class="state-box" id="placeholder">
+        <div class="empty">
+          <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="7" y1="16" x2="7" y2="12"/><line x1="12" y1="16" x2="12" y2="8"/><line x1="17" y1="16" x2="17" y2="10"/></svg>
+          <div class="t">Select a dashboard</div>
+          <div class="d">Pick a dashboard from the left panel, or ask the <span class="hl">Dashboard Agent</span> in Zia to build one for any synced module.</div>
+        </div>
+      </div>
+
+      <div id="content" hidden>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 id="title">Dashboard</h2>
+            <div class="actions">
+              <button type="button" class="btn btn-cancel" id="refreshBtn" title="Reload the latest data from Catalyst">
+                <svg class="zcicn_embedSvg zcicn-iconStroke-black" style="width:15px;height:15px" id="refreshIcon"><use href="#zcicn-refresh"></use></svg>
+                <span>Refresh</span>
+              </button>
+              <button type="button" class="btn btn-danger" id="deleteBtn">Delete</button>
+            </div>
+          </div>
+          <div class="report-meta" id="meta"></div>
+          <div class="live-note" id="liveNote"></div>
+          <div class="warn-note" id="warnNote" hidden></div>
+        </section>
+
+        <!-- Dynamic filters (built from the dashboard spec) -->
+        <section class="card collapsible" id="filterCard">
+          <div class="card-head" aria-expanded="true">
+            <h2>Filter Criteria</h2>
+            <span class="head-note" id="filterNote"></span>
+            <span class="cl-chev"><svg width="16" height="16" class="zcicn-iconStroke-black"><use href="#zcicn-chevron"></use></svg></span>
+          </div>
+          <div class="cl-body"><div class="cl-clip"><div class="cl-inner card-body">
+            <div class="field-grid" id="filterGrid"></div>
+            <div class="card-actions">
+              <span class="filter-hint" id="filterHint"></span>
+              <button type="button" class="btn btn-cancel" id="resetBtn">Reset</button>
+              <button type="button" class="btn btn-submit" id="applyBtn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <span>Apply Filters</span>
+              </button>
+            </div>
+          </div></div></div>
+        </section>
+
+        <div class="panels" id="panels"></div>
+      </div>
+    </div>
+  </main>
+
+  <div class="overlay" id="modal">
+    <div class="modal">
+      <div class="modal-head" id="modalHead"><span id="modalTitle">Confirm</span></div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-cancel" id="modalNo">No</button>
+        <button type="button" class="btn btn-submit" id="modalYes">Yes</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="loader" id="loader">
+    <div class="loader-card">
+      <img class="loader-logo" src="Force.png" alt="Loading" id="loaderImg" />
+      <div class="loader-text" id="loaderText">Loading...</div>
+    </div>
+  </div>
+
+  <script>
+    /* ---------------- CONFIG ---------------- */
+    const FN_PROXY = "dashproxy";
+    const COLLAPSE_MS = 380;
+    const TYPING_DELAY = 600;
+    const COLORS = ["#4460E5", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#14b8a6", "#f97316", "#64748b"];
+    const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    const CHEVRON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+    const LOADER_FALLBACK = "data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='20' fill='none' stroke='%23e2e8f0' stroke-width='5'/%3E%3Cpath d='M24 4a20 20 0 0 1 20 20' fill='none' stroke='%234460E5' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E";
+
+    /* ---------------- STATE ---------------- */
+    const state = { list: [], currentId: null, expandedId: null, dash: null, fields: {}, controls: [], charts: {}, seq: 0 };
+    const popupClosers = new Set();
+    const dynClosers = new Set();
+    const $ = (id) => document.getElementById(id);
+
+    /* ---------------- HELPERS ---------------- */
+    function escapeHtml(v) {
+      return String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+    const norm = (v) => String(v || "").trim().toLowerCase();
+    const pretty = (s) => String(s || "").replace(/_/g, " ");
+    const fmt = (n) => Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+    const pad = (n) => String(n).padStart(2, "0");
+    const toYmd = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
+    const todayYmd = () => { const t = new Date(); return toYmd(t.getFullYear(), t.getMonth(), t.getDate()); };
+    const displayDate = (ymd) => { if (!ymd) return ""; const [y, m, d] = ymd.split("-"); return `${d}-${m}-${y}`; };
+    const nowTime = () => new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+    const shortCreated = (v) => String(v || "").slice(0, 16);
+    function to12(h, m) { const ap = h >= 12 ? "PM" : "AM"; const hh = h % 12 || 12; return `${pad(hh)}:${pad(m)} ${ap}`; }
+
+    function showToast(message, type = "info") {
+      const t = $("toast");
+      clearTimeout(showToast.timer);
+      t.classList.remove("show");
+      t.className = "toast t-" + (type === "error" ? "error" : "info");
+      t.innerHTML = `<span class="t-ic">${type === "error" ? "!" : "i"}</span><span>${escapeHtml(message)}</span>`;
+      void t.offsetWidth;
+      t.classList.add("show");
+      showToast.timer = setTimeout(() => t.classList.remove("show"), 3600);
+    }
+    function showLoader(msg) { $("loaderText").textContent = msg || "Loading..."; $("loader").classList.add("show"); }
+    function hideLoader() { $("loader").classList.remove("show"); }
+    function setBusy(on) {
+      document.querySelectorAll("#panels .busy").forEach(b => b.classList.toggle("show", on));
+      $("applyBtn").disabled = on;
+      $("refreshBtn").disabled = on;
+      $("refreshIcon").classList.toggle("spin", on);
+    }
+    function closeAllPopups(except) { popupClosers.forEach(fn => fn(except)); dynClosers.forEach(fn => fn(except)); }
+    document.addEventListener("click", () => closeAllPopups(null));
+    function resizeCharts() { Object.values(state.charts).forEach(c => c && c.resize()); }
+
+    function cellError(cell, msg) {
+      if (!cell) return;
+      cell.classList.toggle("invalid", !!msg);
+      const e = cell.querySelector(".error-msg");
+      if (e) e.textContent = msg || "";
+    }
+
+    /* ---------------- CATALYST CALLS (through the dashProxy CRM function) ---------------- */
+    async function api(path, method = "GET", body = null) {
+      const resp = await ZOHO.CRM.FUNCTIONS.execute(FN_PROXY, {
+        arguments: JSON.stringify({ path, method, body: body ? JSON.stringify(body) : "" })
+      });
+      const output = resp?.details?.output;
+      if (!output) throw new Error(`Function "${FN_PROXY}" returned no output. Check that it exists and the API name matches.`);
+      const parsed = JSON.parse(output);
+      if (parsed && parsed.error) throw new Error(parsed.error);
+      return parsed;
+    }
+
+    /* ---------------- CONFIRM MODAL ---------------- */
+    function openModal({ title, message, tone = "accent", yesText = "Yes", noText = "No" }) {
+      return new Promise(resolve => {
+        $("modalHead").className = "modal-head t-" + tone;
+        $("modalTitle").textContent = title;
+        $("modalBody").textContent = message;
+        $("modalYes").textContent = yesText;
+        $("modalNo").textContent = noText;
+        $("modalYes").className = "btn " + (tone === "danger" ? "btn-danger" : "btn-submit");
+        $("modal").classList.add("show");
+        const close = (val) => { $("modal").classList.remove("show"); resolve(val); };
+        $("modalYes").onclick = () => close(true);
+        $("modalNo").onclick = () => close(false);
+      });
+    }
+
+    /* ---------------- COLLAPSIBLE CARDS (delegated) ---------------- */
+    $("mainArea").addEventListener("click", (e) => {
+      const head = e.target.closest(".card.collapsible > .card-head");
+      if (!head || e.target.closest("button, input, a")) return;
+      e.stopPropagation();
+      closeAllPopups(null);
+      const card = head.parentElement;
+      card.classList.add("animating");
+      const collapsed = card.classList.toggle("collapsed");
+      head.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      clearTimeout(card._clTimer);
+      card._clTimer = setTimeout(() => { card.classList.remove("animating"); if (!collapsed) resizeCharts(); }, COLLAPSE_MS);
+    });
+
+    /* ---------------- DATE / DATE-TIME PICKER ----------------
+       Same calendar as the Follow-up widget. With dateOnly the time row is hidden and the value is "YYYY-MM-DD";
+       otherwise the value is "YYYY-MM-DD HH:mm:ss" (From starts 12:00 AM, To ends 11:59 PM).
+       onChange fires when the calendar closes (Done or a click outside) if the value changed. */
+    function createDateTimePicker(root, opts = {}) {
+      const input = root.querySelector(".zdate-input");
+      const cal = root.querySelector(".cal");
+      if (opts.dateOnly) cal.classList.add("date-only");
+      const defH = opts.endOfDay ? 23 : 0;
+      const defM = opts.endOfDay ? 59 : 0;
+      const d = { date: "", h: defH, m: defM, min: "", max: "", viewY: 0, viewM: 0, menu: null, openValue: "" };
+
+      const inRange = (ymd) => (!d.min || ymd >= d.min) && (!d.max || ymd <= d.max);
+      const valueStr = () => {
+        if (!d.date) return "";
+        if (opts.dateOnly) return d.date;
+        return `${d.date} ${pad(d.h)}:${pad(d.m)}:${opts.endOfDay && d.m === 59 ? "59" : "00"}`;
+      };
+      function paint() {
+        input.value = d.date ? (opts.dateOnly ? displayDate(d.date) : `${displayDate(d.date)}  ${to12(d.h, d.m)}`) : "";
+        root.classList.toggle("has-value", !!d.date);
+      }
+      function setView(ymd) { const [y, m] = (ymd || todayYmd()).split("-").map(Number); d.viewY = y; d.viewM = m - 1; }
+
+      function daysHTML() {
+        const first = new Date(d.viewY, d.viewM, 1);
+        const offset = (first.getDay() + 6) % 7;
+        const today = todayYmd();
+        let html = "";
+        for (let i = 0; i < 42; i++) {
+          const dt = new Date(d.viewY, d.viewM, 1 - offset + i);
+          const ymd = toYmd(dt.getFullYear(), dt.getMonth(), dt.getDate());
+          const cls = ["cal-day", dt.getMonth() !== d.viewM ? "other" : "", i % 7 >= 5 ? "wknd" : "",
+            ymd === today ? "today" : "", ymd === d.date ? "sel" : "", inRange(ymd) ? "" : "dis"].filter(Boolean).join(" ");
+          html += `<button type="button" class="${cls}" data-date="${ymd}" ${inRange(ymd) ? "" : "disabled"}>${dt.getDate()}</button>`;
+        }
+        return html;
+      }
+      function menuHTML() {
+        if (d.menu === "month") return `<div class="cal-menu months">${MONTHS.map((mo, i) => `<button type="button" class="${i === d.viewM ? "sel" : ""}" data-month="${i}">${mo.slice(0, 3)}</button>`).join("")}</div>`;
+        if (d.menu === "year") {
+          const ys = []; for (let y = d.viewY - 10; y <= d.viewY + 10; y++) ys.push(y);
+          return `<div class="cal-menu years">${ys.map(y => `<button type="button" class="${y === d.viewY ? "sel" : ""}" data-year="${y}">${y}</button>`).join("")}</div>`;
+        }
+        return "";
+      }
+      function timeHTML() {
+        const h12 = d.h % 12 || 12;
+        const isPM = d.h >= 12;
+        const hours = Array.from({ length: 12 }, (_, i) => i + 1).map(h => `<option value="${h}" ${h === h12 ? "selected" : ""}>${pad(h)}</option>`).join("");
+        const mins = Array.from({ length: 60 }, (_, i) => i).map(m => `<option value="${m}" ${m === d.m ? "selected" : ""}>${pad(m)}</option>`).join("");
+        return `
+          <div class="cal-time">
+            <span class="ct-l"><svg class="zcicn-iconStroke-black"><use href="#zcicn-clock"></use></svg>Time</span>
+            <select class="ct-sel" data-t="h">${hours}</select><span class="ct-colon">:</span>
+            <select class="ct-sel" data-t="m">${mins}</select>
+            <div class="ampm">
+              <button type="button" class="${isPM ? "" : "on"}" data-ap="AM">AM</button>
+              <button type="button" class="${isPM ? "on" : ""}" data-ap="PM">PM</button>
+            </div>
+          </div>
+          <div class="cal-foot">
+            <button type="button" class="btn btn-cancel btn-sm" data-act="now">${opts.dateOnly ? "Today" : "Now"}</button>
+            <button type="button" class="btn btn-submit btn-sm" data-act="done">Done</button>
+          </div>`;
+      }
+      function render() {
+        cal.innerHTML = `
+          <div class="cal-head">
+            <button type="button" class="cal-nav" data-nav="-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
+            <div class="cal-title">
+              <button type="button" class="cal-pick" data-menu="month">${MONTHS[d.viewM]}</button>
+              <button type="button" class="cal-pick" data-menu="year">${d.viewY}</button>
+            </div>
+            <button type="button" class="cal-nav" data-nav="1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>
+          </div>
+          <div class="cal-week">${WEEK_DAYS.map((w, i) => `<span class="${i >= 5 ? "wk" : ""}">${w}</span>`).join("")}</div>
+          <div class="cal-body"><div class="cal-days">${daysHTML()}</div>${menuHTML()}</div>
+          ${timeHTML()}`;
+        const selMenu = cal.querySelector(".cal-menu .sel");
+        if (selMenu) selMenu.scrollIntoView({ block: "center" });
+      }
+      function ensureDate() { if (!d.date) d.date = inRange(todayYmd()) ? todayYmd() : (d.min || d.max || todayYmd()); }
+      function open() {
+        if (root.classList.contains("open")) return;
+        closeAllPopups(root);
+        d.menu = null;
+        d.openValue = valueStr();
+        setView(d.date || d.min || d.max);
+        render();
+        root.classList.add("open");
+      }
+      function close() {
+        if (!root.classList.contains("open")) return;
+        d.menu = null;
+        root.classList.remove("open");
+        if (valueStr() !== d.openValue && opts.onChange) opts.onChange(valueStr());
+      }
+
+      input.addEventListener("click", (e) => { e.stopPropagation(); root.classList.contains("open") ? close() : open(); });
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") { e.preventDefault(); open(); }
+        else if (e.key === "Escape" || e.key === "Tab") close();
+      });
+      cal.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const nav = e.target.closest("[data-nav]");
+        if (nav) { const dt = new Date(d.viewY, d.viewM + Number(nav.dataset.nav), 1); d.viewY = dt.getFullYear(); d.viewM = dt.getMonth(); d.menu = null; render(); return; }
+        const mb = e.target.closest("[data-menu]");
+        if (mb) { d.menu = d.menu === mb.dataset.menu ? null : mb.dataset.menu; render(); return; }
+        const mo = e.target.closest("[data-month]");
+        if (mo) { d.viewM = Number(mo.dataset.month); d.menu = null; render(); return; }
+        const yr = e.target.closest("[data-year]");
+        if (yr) { d.viewY = Number(yr.dataset.year); d.menu = null; render(); return; }
+        const day = e.target.closest("[data-date]");
+        if (day && !day.disabled) {
+          d.date = day.dataset.date; paint();
+          if (opts.dateOnly) { close(); return; }
+          render(); return;
+        }
+        const ap = e.target.closest("[data-ap]");
+        if (ap) {
+          ensureDate();
+          if (ap.dataset.ap === "PM" && d.h < 12) d.h += 12;
+          if (ap.dataset.ap === "AM" && d.h >= 12) d.h -= 12;
+          paint(); render(); return;
+        }
+        const act = e.target.closest("[data-act]");
+        if (act && act.dataset.act === "now") {
+          const n = new Date();
+          d.date = todayYmd();
+          if (!opts.dateOnly) { d.h = n.getHours(); d.m = n.getMinutes(); }
+          setView(d.date); paint(); render(); return;
+        }
+        if (act && act.dataset.act === "done") close();
+      });
+      cal.addEventListener("change", (e) => {
+        const sel = e.target.closest("[data-t]");
+        if (!sel) return;
+        ensureDate();
+        const v = Number(sel.value);
+        if (sel.dataset.t === "h") { const isPM = d.h >= 12; d.h = (v % 12) + (isPM ? 12 : 0); }
+        else d.m = v;
+        paint();
+      });
+      root.querySelector(".x-clear").addEventListener("click", (e) => {
+        e.stopPropagation();
+        const had = !!d.date;
+        d.date = ""; d.h = defH; d.m = defM;
+        paint();
+        root.classList.remove("open");
+        if (had && opts.onChange) opts.onChange("");
+      });
+      (opts.closers || popupClosers).add((except) => { if (except !== root) close(); });
+
+      paint();
+      return {
+        get value() { return valueStr(); },
+        get date() { return d.date; },
+        reset() { d.date = ""; d.h = defH; d.m = defM; d.min = ""; d.max = ""; paint(); },
+        setRange(min, max) { d.min = min || ""; d.max = max || ""; if (root.classList.contains("open")) render(); }
+      };
+    }
+
+    /* ---------------- SEARCHABLE DROPDOWN (same look as the Follow-up lookups) ----------------
+       loadOptions(q) returns [{ value, label, sub }]. Static lists filter locally; remote lists search Catalyst. */
+    function createDropdown(root, opts) {
+      const input = root.querySelector(".lk-input");
+      const list = root.querySelector(".mdd-list");
+      const clearBtn = root.querySelector(".x-clear");
+      const st = { sel: null, items: [], active: -1, timer: null, token: 0 };
+
+      function show() {
+        input.value = st.sel ? st.sel.label : "";
+        input.title = st.sel ? st.sel.label : "";
+        root.classList.toggle("has-value", !!st.sel);
+      }
+      function renderItems(items, msgHTML) {
+        st.items = items || [];
+        st.active = -1;
+        if (msgHTML) { list.innerHTML = `<div class="mdd-msg">${msgHTML}</div>`; return; }
+        if (!st.items.length) { list.innerHTML = `<div class="mdd-msg">No matching values</div>`; return; }
+        list.innerHTML = st.items.slice(0, 300).map((o, i) => `
+          <div class="mdd-item ${st.sel && o.value === st.sel.value ? "sel" : ""}" data-idx="${i}" title="${escapeHtml(o.label)}">
+            <span class="lbl">${escapeHtml(o.label)}</span>
+            ${o.sub ? `<span class="sub">${escapeHtml(o.sub)}</span>` : ""}
+          </div>`).join("");
+      }
+      function search(q) {
+        clearTimeout(st.timer);
+        const token = ++st.token;
+        renderItems([], '<span class="mini-spin"></span>Loading...');
+        st.timer = setTimeout(async () => {
+          try {
+            const items = await opts.loadOptions(q.trim());
+            if (token !== st.token || !root.classList.contains("open")) return;
+            renderItems(items);
+          } catch (e) {
+            if (token === st.token) renderItems([], "Unable to load values");
+          }
+        }, q ? 350 : 0);
+      }
+      function open() {
+        if (root.classList.contains("open")) return;
+        closeAllPopups(root);
+        root.classList.add("open");
+        input.select();
+        search("");
+      }
+      function close() {
+        clearTimeout(st.timer);
+        st.token++;
+        root.classList.remove("open");
+        show();
+      }
+      function pick(item) {
+        if (!item) return;
+        const changed = !st.sel || st.sel.value !== item.value;
+        st.sel = item;
+        close();
+        input.blur();
+        if (changed && opts.onChange) opts.onChange(item);
+      }
+      function moveActive(step) {
+        const nodes = Array.from(list.querySelectorAll(".mdd-item"));
+        if (!nodes.length) return;
+        st.active = (st.active + step + nodes.length) % nodes.length;
+        nodes.forEach((n, k) => n.classList.toggle("active", k === st.active));
+        nodes[st.active].scrollIntoView({ block: "nearest" });
+      }
+
+      input.addEventListener("click", (e) => { e.stopPropagation(); open(); });
+      input.addEventListener("focus", open);
+      input.addEventListener("input", () => { if (!root.classList.contains("open")) open(); search(input.value); });
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown") { e.preventDefault(); open(); moveActive(1); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); moveActive(-1); }
+        else if (e.key === "Enter") { e.preventDefault(); pick(st.items[st.active >= 0 ? st.active : 0]); }
+        else if (e.key === "Escape" || e.key === "Tab") close();
+      });
+      root.querySelector(".mdd").addEventListener("mousedown", (e) => e.preventDefault());
+      root.querySelector(".mdd").addEventListener("click", (e) => e.stopPropagation());
+      list.addEventListener("click", (e) => { const it = e.target.closest("[data-idx]"); if (it) pick(st.items[Number(it.dataset.idx)]); });
+      clearBtn.addEventListener("mousedown", (e) => e.preventDefault());
+      clearBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const had = !!st.sel;
+        st.sel = null;
+        close();
+        if (had && opts.onChange) opts.onChange(null);
+      });
+      (opts.closers || popupClosers).add((except) => { if (except !== root && root.classList.contains("open")) close(); });
+
+      show();
+      return {
+        get value() { return st.sel ? st.sel.value : null; },
+        reset() { st.sel = null; show(); }
+      };
+    }
+
+    /* ---------------- DYNAMIC FILTER CONTROLS ----------------
+       Built from the dashboard spec. Each control has read() → value | null (empty) | false (invalid) and reset(). */
+    const DATE_FIELD_HTML = (ph) => `
+      <div class="zdate">
+        <input type="text" class="zinput zdate-input" placeholder="${ph}" readonly />
+        <span class="lk-cv" aria-hidden="true"><svg class="zcicn_embedSvg zcicn-iconStroke-black"><use href="#zcicn-calendar"></use></svg></span>
+        <div class="field-actions"><button type="button" class="x-clear" title="Clear">✖</button></div>
+        <div class="cal"></div>
+      </div>`;
+    const DROPDOWN_HTML = (ph) => `
+      <div class="zlookup">
+        <input type="text" class="zinput lk-input" placeholder="${ph}" autocomplete="off" />
+        <span class="lk-cv" title="Browse values"><svg class="zcicn_embedSvg zcicn-iconStroke-black"><use href="#zcicn-newcustommodule"></use></svg></span>
+        <div class="field-actions"><button type="button" class="x-clear" title="Clear">✖</button></div>
+        <div class="mdd"><div class="mdd-list"></div></div>
+      </div>`;
+
+    function fieldCell(label, innerHTML) {
+      const cell = document.createElement("div");
+      cell.className = "field";
+      cell.innerHTML = `<label>${escapeHtml(label)}</label>${innerHTML}<p class="error-msg"></p>`;
+      return cell;
+    }
+
+    function buildFilters(filters) {
+      dynClosers.clear();
+      state.controls = [];
+      const grid = $("filterGrid");
+      grid.innerHTML = "";
+      $("filterCard").hidden = !filters.length;
+      $("filterNote").textContent = "";
+      const id = state.currentId;
+
+      filters.forEach(def => {
+        const meta = state.fields[def.field] || {};
+        const label = def.label || meta.label || pretty(def.field);
+
+        if (def.type === "datetime_range" || def.type === "date_range") {
+          const dateOnly = def.type === "date_range";
+          const ph = dateOnly ? "DD-MM-YYYY" : "DD-MM-YYYY hh:mm";
+          const cFrom = fieldCell(`${label} From`, DATE_FIELD_HTML(ph));
+          const cTo = fieldCell(`${label} To`, DATE_FIELD_HTML(ph));
+          grid.append(cFrom, cTo);
+          let pFrom, pTo;
+          const onChange = () => { pTo.setRange(pFrom.date || "", ""); pFrom.setRange("", pTo.date || ""); runDashboard(); };
+          pFrom = createDateTimePicker(cFrom.querySelector(".zdate"), { dateOnly, onChange, closers: dynClosers });
+          pTo = createDateTimePicker(cTo.querySelector(".zdate"), { dateOnly, endOfDay: true, onChange, closers: dynClosers });
+          state.controls.push({
+            field: def.field, label,
+            read() {
+              cellError(cTo, "");
+              const from = pFrom.value, to = pTo.value;
+              if (!from && !to) return null;
+              if (from && to && from > to) { cellError(cTo, `${label} To cannot be before From`); return false; }
+              return { from, to };
+            },
+            reset() { pFrom.reset(); pTo.reset(); cellError(cTo, ""); }
+          });
+          return;
+        }
+
+        if (def.type === "number_range") {
+          const cell = fieldCell(label, `<div class="num-pair"><input type="number" class="zinput" data-k="min" placeholder="Min" /><input type="number" class="zinput" data-k="max" placeholder="Max" /></div>`);
+          grid.append(cell);
+          const minEl = cell.querySelector('[data-k="min"]');
+          const maxEl = cell.querySelector('[data-k="max"]');
+          let t = null;
+          [minEl, maxEl].forEach(el => el.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => runDashboard(), TYPING_DELAY); }));
+          state.controls.push({
+            field: def.field, label,
+            read() {
+              cellError(cell, "");
+              const min = minEl.value === "" ? null : Number(minEl.value);
+              const max = maxEl.value === "" ? null : Number(maxEl.value);
+              if (min === null && max === null) return null;
+              if (min !== null && max !== null && min > max) { cellError(cell, "Min cannot be more than Max"); return false; }
+              return { min, max };
+            },
+            reset() { minEl.value = ""; maxEl.value = ""; cellError(cell, ""); }
+          });
+          return;
+        }
+
+        if (def.type === "picklist" || def.type === "lookup" || def.type === "boolean") {
+          const cell = fieldCell(label, DROPDOWN_HTML(def.type === "lookup" ? "Search..." : "-None-"));
+          grid.append(cell);
+          let loadOptions;
+          if (def.type === "boolean") {
+            loadOptions = async () => [{ value: true, label: "Yes" }, { value: false, label: "No" }];
+          } else if (def.type === "picklist" && Array.isArray(meta.options) && meta.options.length) {
+            loadOptions = async (q) => meta.options.filter(o => !q || norm(o).includes(norm(q))).map(o => ({ value: o, label: o }));
+          } else {
+            loadOptions = async (q) => {
+              const res = await api(`/dash/values/${id}?field=${encodeURIComponent(def.field)}&q=${encodeURIComponent(q || "")}`);
+              return (res.values || []).map(v => ({ value: v.value, label: String(v.value), sub: v.count ? `${v.count}` : "" }));
+            };
+          }
+          const dd = createDropdown(cell.querySelector(".zlookup"), { loadOptions, onChange: () => runDashboard(), closers: dynClosers });
+          const mode = meta.type === "multiselectpicklist" ? "has" : "equals";
+          state.controls.push({
+            field: def.field, label,
+            read() { const v = dd.value; return v === null || v === undefined ? null : { value: v, mode }; },
+            reset() { dd.reset(); }
+          });
+          return;
+        }
+
+        const cell = fieldCell(label, `<input type="text" class="zinput" placeholder="Contains..." />`);
+        grid.append(cell);
+        const el = cell.querySelector("input");
+        let t = null;
+        el.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => runDashboard(), TYPING_DELAY); });
+        state.controls.push({
+          field: def.field, label,
+          read() { const v = el.value.trim(); return v ? { value: v, mode: "contains" } : null; },
+          reset() { el.value = ""; }
+        });
+      });
+
+      $("filterHint").textContent = filters.length ? `Filters apply to all ${state.dash?.spec?.reports?.length || 0} report(s)` : "";
+    }
+
+    function readFilters() {
+      const filters = {};
+      const used = [];
+      let ok = true;
+      state.controls.forEach(c => {
+        const v = c.read();
+        if (v === false) ok = false;
+        else if (v) { filters[c.field] = v; used.push(c.label); }
+      });
+      return { ok, filters, used };
+    }
+
+    /* ---------------- LEFT PANEL : dashboard accordion ---------------- */
+    async function loadList() {
+      try {
+        const res = await api("/dash/list");
+        state.list = Array.isArray(res.dashboards) ? res.dashboards : [];
+      } catch (e) {
+        $("list").innerHTML = `<div class="side-msg">Could not load dashboards.<br>${escapeHtml(e.message)}</div>`;
+        throw e;
+      }
+      $("dashCount").textContent = state.list.length;
+      renderList();
+    }
+
+    function detailsHTML(d) {
+      const rows = [];
+      const kv = (k, v) => rows.push(`<div class="r-kv"><span class="k">${escapeHtml(k)}</span><span class="v" title="${escapeHtml(v)}">${escapeHtml(v)}</span></div>`);
+      kv("Module", pretty(d.Module) || "—");
+      (d.reports || []).forEach((t, i) => rows.push(`<div class="r-sub"><span class="n">${i + 1}</span><span class="t" title="${escapeHtml(t)}">${escapeHtml(t)}</span></div>`));
+      kv("Filters", (d.filters || []).join(", ") || "None");
+      kv("Created", shortCreated(d.CREATEDTIME) || "—");
+      kv("Requested by", d.Requested_By || "—");
+      return rows.join("");
+    }
+
+    function renderList() {
+      const q = norm($("searchBox").value);
+      const items = state.list.filter(d => norm(d.Name).includes(q) || norm(d.Module).includes(q) || (d.reports || []).some(t => norm(t).includes(q)));
+      if (!items.length) {
+        $("list").innerHTML = `<div class="side-msg">${state.list.length ? "No dashboards match your search." : "No dashboards yet.<br>Ask the Dashboard Agent in Zia."}</div>`;
+        return;
+      }
+      $("list").innerHTML = items.map((d, i) => `
+        <div class="r-card ${d.ROWID === state.expandedId ? "open" : ""} ${d.ROWID === state.currentId ? "current" : ""}" data-id="${escapeHtml(d.ROWID)}">
+          <div class="r-head" data-toggle="${escapeHtml(d.ROWID)}" role="button" tabindex="0" aria-expanded="${d.ROWID === state.expandedId}">
+            <span class="m-idx">${i + 1}</span>
+            <span class="m-title">
+              <span class="pn" title="${escapeHtml(d.Name)}">${escapeHtml(d.Name)}</span>
+              <span class="ds"><span class="mod-tag">${escapeHtml(pretty(d.Module))}</span>${(d.reports || []).length > 1 ? `<span class="dash-tag">${d.reports.length} reports</span>` : ""}</span>
+            </span>
+            <span class="chev">${CHEVRON_SVG}</span>
+          </div>
+          <div class="m-body"><div class="m-clip"><div class="m-content">${detailsHTML(d)}</div></div></div>
+        </div>`).join("");
+    }
+
+    function syncCardClasses() {
+      $("list").querySelectorAll(".r-card").forEach(card => {
+        const id = card.dataset.id;
+        card.classList.toggle("open", id === state.expandedId);
+        card.classList.toggle("current", id === state.currentId);
+        const head = card.querySelector(".r-head");
+        if (head) head.setAttribute("aria-expanded", id === state.expandedId ? "true" : "false");
+      });
+    }
+
+    function toggleCard(id) {
+      if (state.expandedId === id) { state.expandedId = null; syncCardClasses(); return; }
+      state.expandedId = id;
+      syncCardClasses();
+      const card = $("list").querySelector(`.r-card[data-id="${CSS.escape(id)}"]`);
+      setTimeout(() => card?.scrollIntoView({ block: "nearest", behavior: "smooth" }), COLLAPSE_MS);
+      if (state.currentId !== id) openDashboard(id);
+    }
+
+    $("list").addEventListener("click", (e) => { const h = e.target.closest("[data-toggle]"); if (h) toggleCard(h.dataset.toggle); });
+    $("list").addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      if (!e.target.matches?.("[data-toggle]")) return;
+      e.preventDefault();
+      toggleCard(e.target.dataset.toggle);
+    });
+    $("searchBox").addEventListener("input", renderList);
+    $("sideToggle").addEventListener("click", () => { document.body.classList.toggle("side-collapsed"); setTimeout(resizeCharts, 320); });
+
+    /* ---------------- OPEN A DASHBOARD ---------------- */
+    function destroyCharts() { Object.values(state.charts).forEach(c => c && c.destroy()); state.charts = {}; }
+
+    function showPlaceholder() {
+      destroyCharts();
+      $("content").hidden = true;
+      $("placeholder").hidden = false;
+    }
+
+    function panelHTML(rep, i, total) {
+      return `
+        <section class="card collapsible panel" data-idx="${i}">
+          <div class="busy show"><div class="loader-bar"><span></span></div><div class="loader-text">Fetching latest data...</div></div>
+          <div class="card-head" aria-expanded="true">
+            ${total > 1 ? `<span class="p-idx">${i + 1}</span>` : ""}
+            <h2 title="${escapeHtml(rep.title || "")}">${escapeHtml(rep.title || pretty(rep.group_by))}</h2>
+            <span class="cl-chev"><svg width="16" height="16" class="zcicn-iconStroke-black"><use href="#zcicn-chevron"></use></svg></span>
+          </div>
+          <div class="cl-body"><div class="cl-clip"><div class="cl-inner">
+            <div class="p-meta" data-part="meta"></div>
+            <div class="card-body">
+              <div data-part="err"></div>
+              <div class="kpis">
+                <div class="kpi"><div class="kpi-l" data-part="totalL">Total Records</div><div class="kpi-v" data-part="total">–</div></div>
+                <div class="kpi"><div class="kpi-l" data-part="groupsL">Groups</div><div class="kpi-v" data-part="groups">–</div></div>
+                <div class="kpi"><div class="kpi-l">Top Group</div><div class="kpi-v" data-part="top">–</div></div>
+              </div>
+              <div class="p-section" data-part="chartSec">
+                <div class="p-section-h">Chart</div>
+                <div class="chart-box" data-part="chart"></div>
+              </div>
+              <div class="p-section">
+                <div class="p-section-h">Data <span class="badge" data-part="count" style="margin-left:6px">0</span></div>
+                <div data-part="table"></div>
+              </div>
+            </div>
+          </div></div></div>
+        </section>`;
+    }
+    const part = (i, name) => document.querySelector(`.panel[data-idx="${i}"] [data-part="${name}"]`);
+
+    async function openDashboard(id) {
+      const seq = ++state.seq;
+      state.currentId = id;
+      state.expandedId = id;
+      syncCardClasses();
+      $("placeholder").hidden = true;
+      $("content").hidden = false;
+      destroyCharts();
+      $("panels").innerHTML = "";
+      $("liveNote").textContent = "";
+      $("warnNote").hidden = true;
+      showLoader("Opening dashboard...");
+      try {
+        const res = await api(`/dash/get/${id}`);
+        if (seq !== state.seq) return;
+        state.dash = res.dashboard;
+        state.fields = res.fields || {};
+        const spec = state.dash.spec || {};
+        $("title").textContent = state.dash.Name;
+        $("meta").innerHTML = [
+          `<span>Module <b>${escapeHtml(pretty(state.dash.Module))}</b></span>`,
+          `<span class="sep">|</span><span><b>${(spec.reports || []).length}</b> report${(spec.reports || []).length > 1 ? "s side by side" : ""}</span>`,
+          `<span class="sep">|</span><span>Created ${escapeHtml(shortCreated(state.dash.CREATEDTIME))}</span>`,
+          state.dash.Requested_By ? `<span class="sep">|</span><span>Requested by ${escapeHtml(state.dash.Requested_By)}</span>` : ""
+        ].join("");
+        buildFilters(spec.filters || []);
+        $("panels").innerHTML = (spec.reports || []).map((r, i) => panelHTML(r, i, spec.reports.length)).join("");
+        hideLoader();
+        await runDashboard(seq);
+      } catch (e) {
+        hideLoader();
+        if (seq === state.seq) {
+          $("panels").innerHTML = "";
+          showToast("Could not open: " + e.message, "error");
+        }
+      }
+    }
+
+    /* ---------------- RUN (all reports, live from Catalyst, with the manual filters) ---------------- */
+    async function runDashboard(parentSeq) {
+      if (!state.currentId || !state.dash) return;
+      const f = readFilters();
+      if (!f.ok) return;
+      const seq = parentSeq || ++state.seq;
+      setBusy(true);
+      try {
+        const res = await api(`/dash/run/${state.currentId}`, "POST", { filters: f.filters });
+        if (seq !== state.seq) return;
+        (res.reports || []).forEach((rep, i) => renderPanel(i, rep));
+        $("liveNote").innerHTML = `<span class="live-dot"></span>Live data from Catalyst · ${fmt(res.matched)} of ${fmt(res.scanned)} records · updated ${escapeHtml(nowTime())}`;
+        $("filterNote").textContent = f.used.length ? `${f.used.length} filter${f.used.length > 1 ? "s" : ""} applied` : "";
+        $("warnNote").hidden = !res.truncated;
+        $("warnNote").textContent = res.truncated ? "Only the first 20,000 records were read. Narrow the Created date filter for complete numbers." : "";
+      } catch (e) {
+        if (seq === state.seq) showToast("Could not load data: " + e.message, "error");
+      } finally {
+        if (seq === state.seq) setBusy(false);
+      }
+    }
+
+    async function refreshAll() {
+      const id = state.currentId;
+      try {
+        await loadList();
+        if (id && !state.list.some(d => d.ROWID === id)) {
+          state.currentId = null; state.expandedId = null;
+          showPlaceholder();
+          showToast("This dashboard no longer exists", "error");
+          return;
+        }
+        if (id) await runDashboard();
+        showToast("Refreshed with the latest data");
+      } catch (e) {
+        showToast("Refresh failed: " + e.message, "error");
+      }
+    }
+
+    /* ---------------- PANEL RENDER ---------------- */
+    function emptyHTML(title, text) {
+      return `<div class="state-box"><div class="empty">
+        <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
+        <div class="t">${escapeHtml(title)}</div><div class="d">${escapeHtml(text)}</div></div></div>`;
+    }
+
+    function metricText(rep) {
+      if (rep.metric === "count") return "Record count";
+      if (rep.metric === "rate") return `${rep.metric_label || pretty(rep.metric_field)} %`;
+      const names = { sum: "Total", avg: "Average", min: "Minimum", max: "Maximum" };
+      return `${names[rep.metric] || rep.metric} ${rep.metric_label || pretty(rep.metric_field)}`;
+    }
+
+    function renderPanel(i, rep) {
+      if (!document.querySelector(`.panel[data-idx="${i}"]`)) return;
+      const rows = rep.rows || [];
+      const meta = [`<span>Grouped by <b>${escapeHtml(rep.group_label || pretty(rep.group_by))}</b></span>`, `<span class="sep">|</span><span>${escapeHtml(metricText(rep))}</span>`];
+      (rep.filters || []).forEach(t => meta.push(`<span class="sep">|</span><span>${escapeHtml(t)}</span>`));
+      part(i, "meta").innerHTML = meta.join("");
+      part(i, "err").innerHTML = rep.error ? `<div class="p-err">${escapeHtml(rep.error)}</div>` : "";
+
+      const records = rows.reduce((s, r) => s + (Number(r.count) || 0), 0);
+      const sumValues = rows.reduce((s, r) => s + (Number(r.value) || 0), 0);
+      if (rep.metric === "count") { part(i, "totalL").textContent = "Total Records"; part(i, "total").textContent = fmt(records); }
+      else if (rep.metric === "sum") { part(i, "totalL").textContent = `Total ${rep.metric_label || ""}`; part(i, "total").textContent = fmt(sumValues); }
+      else { part(i, "totalL").textContent = "Records"; part(i, "total").textContent = fmt(records); }
+      part(i, "groupsL").textContent = `${rep.group_label || pretty(rep.group_by)} Groups`;
+      part(i, "groups").textContent = fmt(rep.total_groups ?? rows.length);
+      const sorted = [...rows].sort((a, b) => b.value - a.value);
+      const top = sorted.length ? `${sorted[0].label} (${fmt(sorted[0].value)})` : "–";
+      part(i, "top").textContent = top;
+      part(i, "top").title = top;
+      part(i, "count").textContent = rows.length;
+
+      renderChart(i, rep, rows);
+      renderTable(i, rep, rows, rep.metric === "count" ? records : sumValues);
+    }
+
+    function renderChart(i, rep, rows) {
+      if (state.charts[i]) { state.charts[i].destroy(); delete state.charts[i]; }
+      const sec = part(i, "chartSec");
+      const box = part(i, "chart");
+      sec.hidden = rep.chart === "table";
+      if (rep.chart === "table" || rep.error) { if (rep.error) sec.hidden = true; return; }
+      if (!rows.length) { box.style.height = "auto"; box.innerHTML = emptyHTML("No Records Found", "No records match the selected filters."); return; }
+
+      if (rep.chart === "funnel") {
+        const max = Math.max(...rows.map(r => Number(r.value) || 0)) || 1;
+        const total = rows.reduce((s, x) => s + (Number(x.value) || 0), 0) || 1;
+        box.style.height = "auto";
+        box.innerHTML = `<div class="funnel">${rows.map((r, k) => {
+          const w = Math.max(24, Math.round(((Number(r.value) || 0) / max) * 100));
+          const pct = Math.round(((Number(r.value) || 0) / total) * 100);
+          return `<div class="stage" style="width:${w}%;background:${COLORS[k % COLORS.length]}" title="${escapeHtml(r.label)}: ${fmt(r.value)}">${escapeHtml(r.label)} <small>${fmt(r.value)} · ${pct}%</small></div>`;
+        }).join("")}</div>`;
+        return;
+      }
+
+      box.style.height = "320px";
+      box.innerHTML = "<canvas></canvas>";
+      const ct = ["bar", "line", "pie", "doughnut"].includes(rep.chart) ? rep.chart : "bar";
+      const round = ct === "pie" || ct === "doughnut";
+      Chart.defaults.font.family = "'Segoe UI', system-ui, sans-serif";
+      Chart.defaults.color = "#475569";
+      state.charts[i] = new Chart(box.querySelector("canvas"), {
+        type: ct,
+        data: {
+          labels: rows.map(r => r.label),
+          datasets: [{
+            label: metricText(rep),
+            data: rows.map(r => r.value),
+            backgroundColor: ct === "bar" ? "#4460E5" : ct === "line" ? "rgba(68,96,229,.12)" : rows.map((_, k) => COLORS[k % COLORS.length]),
+            borderColor: ct === "line" ? "#4460E5" : "#fff",
+            borderWidth: round ? 2 : (ct === "line" ? 2 : 1),
+            borderRadius: ct === "bar" ? 6 : 0,
+            maxBarThickness: 56,
+            tension: .3,
+            fill: ct === "line"
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 450 },
+          plugins: { legend: { display: round, position: "bottom", labels: { boxWidth: 12, padding: 10 } } },
+          scales: round ? {} : {
+            y: { beginAtZero: true, grid: { color: "#f1f5f9" } },
+            x: { grid: { display: false }, ticks: { autoSkip: false, maxRotation: 45, minRotation: 0 } }
+          }
+        }
+      });
+    }
+
+    function renderTable(i, rep, rows, total) {
+      const box = part(i, "table");
+      if (!rows.length) { box.innerHTML = emptyHTML("No Data", "Change or reset the filters to see results."); return; }
+      const showShare = rep.metric === "count" || rep.metric === "sum";
+      box.innerHTML = `
+        <div class="grid-wrap"><table class="grid">
+          <thead><tr>
+            <th style="text-align:center">Sr. No.</th>
+            <th>${escapeHtml(rep.group_label || pretty(rep.group_by))}</th>
+            <th class="num">${escapeHtml(metricText(rep))}</th>
+            ${rep.metric !== "count" ? `<th class="num">Records</th>` : ""}
+            ${showShare ? `<th class="num">Share</th>` : ""}
+          </tr></thead>
+          <tbody>${rows.map((r, k) => {
+            const pct = total ? Math.round(((Number(r.value) || 0) / total) * 100) : 0;
+            return `<tr>
+              <td class="c-sr">${k + 1}</td>
+              <td>${escapeHtml(r.label)}</td>
+              <td class="num">${fmt(r.value)}</td>
+              ${rep.metric !== "count" ? `<td class="num">${fmt(r.count)}</td>` : ""}
+              ${showShare ? `<td class="num"><div class="share"><div class="share-bar"><div class="share-fill" style="width:${pct}%"></div></div>${pct}%</div></td>` : ""}
+            </tr>`;
+          }).join("")}</tbody>
+        </table></div>`;
+    }
+
+    /* ---------------- DELETE ---------------- */
+    async function deleteCurrent() {
+      if (!state.currentId || !state.dash) return;
+      const ok = await openModal({
+        title: "Delete Dashboard",
+        message: `"${state.dash.Name}" will be deleted permanently.\nThe synced CRM data is not affected.\nDo you want to continue?`,
+        tone: "danger", yesText: "Yes, Delete", noText: "Cancel"
+      });
+      if (!ok) return;
+      showLoader("Deleting dashboard...");
+      try {
+        await api(`/dash/delete/${state.currentId}`, "POST");
+        state.currentId = null; state.expandedId = null; state.dash = null;
+        await loadList();
+        hideLoader();
+        showToast("Dashboard deleted");
+        if (state.list.length) openDashboard(state.list[0].ROWID); else showPlaceholder();
+      } catch (e) {
+        hideLoader();
+        showToast("Could not delete: " + e.message, "error");
+      }
+    }
+
+    /* ---------------- EVENTS + BOOT ---------------- */
+    $("applyBtn").addEventListener("click", () => { closeAllPopups(null); runDashboard(); });
+    $("resetBtn").addEventListener("click", () => { closeAllPopups(null); state.controls.forEach(c => c.reset()); runDashboard(); });
+    $("refreshBtn").addEventListener("click", refreshAll);
+    $("deleteBtn").addEventListener("click", deleteCurrent);
+    $("loaderImg").addEventListener("error", () => { $("loaderImg").src = LOADER_FALLBACK; }, { once: true });
+
+    ZOHO.embeddedApp.on("PageLoad", async function () {
+      showLoader("Loading dashboards...");
+      try {
+        await loadList();
+        hideLoader();
+        if (state.list.length) openDashboard(state.list[0].ROWID); else showPlaceholder();
+      } catch (e) {
+        hideLoader();
+        showToast("Could not load dashboards: " + e.message, "error");
+      }
+    });
+
+    ZOHO.embeddedApp.init();
+  </script>
+</body>
+</html>
